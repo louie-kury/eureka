@@ -10,8 +10,6 @@ runs:
     - shell: bash
       env:
         DOCKER_USER: ${{ inputs.docker-user }}
-        SERVICE_OVERRIDE: ${{ vars.COMPOSE_SERVICE }}
-        IMAGE_OVERRIDE: ${{ vars.IMAGE_REPOSITORY }}
       run: |
         repo=${GITHUB_REPOSITORY#*/}
         case "${repo,,}" in

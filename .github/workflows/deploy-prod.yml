@@ -18,6 +18,9 @@ jobs:
       - uses: ./.github/actions/service-settings
         with:
           docker-user: ${{ secrets.DOCKER_USERNAME }}
+        env:
+          SERVICE_OVERRIDE: ${{ vars.COMPOSE_SERVICE }}
+          IMAGE_OVERRIDE: ${{ vars.IMAGE_REPOSITORY }}
 
       - name: Compose 서비스 갱신
         shell: bash

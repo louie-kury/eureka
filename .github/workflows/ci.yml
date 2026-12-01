@@ -60,6 +60,9 @@ jobs:
         if: env.PUBLISH_IMAGE == 'true'
         with:
           docker-user: ${{ secrets.DOCKER_USERNAME }}
+        env:
+          SERVICE_OVERRIDE: ${{ vars.COMPOSE_SERVICE }}
+          IMAGE_OVERRIDE: ${{ vars.IMAGE_REPOSITORY }}
 
       - name: Docker Hub 로그인
         if: env.PUBLISH_IMAGE == 'true'
