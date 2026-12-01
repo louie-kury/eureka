@@ -12,16 +12,6 @@ jobs:
     if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/service-settings
-        with:
-          docker-user: ${{ secrets.DOCKER_USERNAME }}
-        env:
-          SERVICE_OVERRIDE: ${{ vars.COMPOSE_SERVICE }}
-          IMAGE_OVERRIDE: ${{ vars.IMAGE_REPOSITORY }}
-
       - name: Compose 서비스 갱신
         shell: bash
         env:
@@ -30,8 +20,8 @@ jobs:
           SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
           COMPOSE_DIR: ${{ vars.PROD_COMPOSE_DIR }}
-
-
+          COMPOSE_SERVICE: ${{ vars.COMPOSE_SERVICE || 'eureka' }}
+          DEPLOY_IMAGE: ${{ vars.IMAGE_REPOSITORY || format('{0}/eureka', secrets.DOCKER_USERNAME) }}:${{ github.ref_name }}-${{ github.sha }}
         run: |
           set -euo pipefail
           : "${EC2_HOST:?}" "${COMPOSE_DIR:?}" "${KNOWN_HOSTS:?}"
