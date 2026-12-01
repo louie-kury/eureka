@@ -1,0 +1,57 @@
+name: main-ci
+
+# main으로 보내는 PR이 닫히면 시작한다. 머지 없이 닫은 경우는 아래 publish 조건에서 걸러진다.
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+permissions:
+  contents: read
+
+# 여러 PR이 연달아 머지돼도 게시와 배포가 동시에 진행되지 않도록 실행을 묶는다.
+concurrency:
+  group: eureka-main-${{ github.event.pull_request.merged }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event.pull_request.merged
+    # GitHub가 제공하는 Ubuntu 머신에서 테스트와 이미지 빌드를 실행한다.
+    runs-on: ubuntu-latest
+    env:
+      # Docker Hub 저장소는 IMAGE_REPOSITORY 설정을 사용한다. 생략하면 로그인 계정의 eureka 저장소를 쓴다.
+      IMAGE: ${{ vars.IMAGE_REPOSITORY || format('{0}/eureka', secrets.DOCKER_USERNAME) }}
+      # 머지 커밋의 고유 번호(SHA)를 이미지 태그로 사용해 어느 코드로 만들었는지 구분한다.
+      TAG: ${{ github.event.pull_request.merge_commit_sha }}
+    steps:
+      # 위 SHA에 해당하는 소스와 Dockerfile을 가져온다.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      # 이전 빌드 결과를 지우고 테스트한 뒤 Dockerfile이 복사할 실행용 JAR를 만든다.
+      - run: bash ./gradlew clean test bootJar
+      # 저장소의 GitHub Secrets에 등록한 자격 증명으로 Docker Hub에 로그인한다.
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      # QEMU와 Buildx를 준비해 한 번의 빌드 명령으로 amd64와 arm64 이미지를 게시한다.
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      # 현재 폴더(.)의 Dockerfile로 빌드하고, 같은 결과를 커밋 SHA와 main 두 태그로 푸시한다.
+      - run: docker buildx build --platform linux/amd64,linux/arm64 --tag "$IMAGE:$TAG" --tag "$IMAGE:main" --push .
+
+  # 게시가 성공해야 main-cd.yml을 호출한다. revision에 커밋 SHA를 넘기고 Secrets도 전달한다.
+  deploy:
+    needs: publish
+    uses: ./.github/workflows/main-cd.yml
+    with:
+      revision: ${{ github.event.pull_request.merge_commit_sha }}
+    secrets: inherit
