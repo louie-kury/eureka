@@ -1,0 +1,25 @@
+name: Compose 배포 설정
+description: 저장소 이름으로 Compose 서비스와 Docker 이미지 태그를 결정합니다.
+inputs:
+  docker-user:
+    description: Docker Hub 계정
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        DOCKER_USER: ${{ inputs.docker-user }}
+        SERVICE_OVERRIDE: ${{ vars.COMPOSE_SERVICE }}
+        IMAGE_OVERRIDE: ${{ vars.IMAGE_REPOSITORY }}
+      run: |
+        repo=${GITHUB_REPOSITORY#*/}
+        case "${repo,,}" in
+          kjh-auth-service|auth-service|auth) service=auth-service; image=auth ;;
+          board) service=board-service; image=board ;;
+          *) service=$repo; image=$repo ;;
+        esac
+
+        repository=${IMAGE_OVERRIDE:-$DOCKER_USER/$image}
+        echo "COMPOSE_SERVICE=${SERVICE_OVERRIDE:-$service}" >> "$GITHUB_ENV"
+        echo "DEPLOY_IMAGE=$repository:$GITHUB_REF_NAME-$GITHUB_SHA" >> "$GITHUB_ENV"
