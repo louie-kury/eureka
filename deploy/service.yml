@@ -1,0 +1,13 @@
+services:
+  eureka:
+    image: ${DEPLOY_IMAGE:?Set DEPLOY_IMAGE}
+    container_name: eureka
+    env_file:
+      - ${RUNTIME_ENV_FILE:?Set RUNTIME_ENV_FILE}
+    ports:
+      - "8761:8761"
+    networks: [app]
+networks:
+  app:
+    name: ${DOCKER_NETWORK:-louiekury-network}
+    external: true
